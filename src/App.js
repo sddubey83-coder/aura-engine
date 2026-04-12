@@ -71,7 +71,18 @@ function App() {
     });
     return () => unsub();
   }, []);
+  // URL change hote hi portal mode apne aap set ho jaye
+  useEffect(() => {
+    const handleLocationChange = () => {
+      const path = window.location.pathname;
+      if (path.includes('corporate')) setPortalMode('corporate');
+      else if (path.includes('education')) setPortalMode('education');
+      else setPortalMode('selection');
+    };
 
+    window.addEventListener('popstate', handleLocationChange);
+    return () => window.removeEventListener('popstate', handleLocationChange);
+  }, []);
   useEffect(() => {
     if (user && userProfile?.orgId) {
       const q = query(collection(db, "leads"), where("orgId", "==", userProfile.orgId), orderBy("createdAt", "desc"));
