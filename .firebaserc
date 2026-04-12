@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "auracrm-1986"
+  },
+  "targets": {
+    "auracrm-1986": {
+      "hosting": {
+        "main": [
+          "auracrm-1986"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
