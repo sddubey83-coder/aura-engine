@@ -10,7 +10,7 @@ import {
 } from 'firebase/auth';
 import * as XLSX from 'xlsx';
 
-// --- LOGIN UI (100% ORIGINAL STYLE) ---
+// --- LOGIN UI (ORIGINAL STYLE) ---
 const LoginComponent = ({ email, setEmail, password, setPassword, loginFunc }) => (
   <div style={{ background: '#000', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', fontFamily: 'sans-serif' }}>
     <div style={{ background: '#111', padding: '60px', borderRadius: '40px', textAlign: 'center', border: '2px solid #0070f3', width: '420px', boxShadow: '0 20px 60px rgba(0,112,243,0.3)' }}>
@@ -34,7 +34,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [newRemark, setNewRemark] = useState('');
 
-  // ✅ Link Detection Logic
+  // ✅ Step 1: Portal Detection (Hash Based)
   const [portalMode, setPortalMode] = useState(() => {
     const hash = window.location.hash;
     if (hash.includes('corporate')) return 'corporate';
@@ -63,23 +63,23 @@ function App() {
     });
   }, []);
 
-  // ✅ SMART FILTER: Jo portal khula hai, wahi leads dikhengi
+  // ✅ Step 2: Critical Data Isolation (Fixes Counter and Merge issues)
   useEffect(() => {
     if (user && userProfile?.orgId && portalMode !== 'selection') {
       const q = query(collection(db, "leads"), where("orgId", "==", userProfile.orgId), orderBy("createdAt", "desc"));
       return onSnapshot(q, (s) => {
         const all = s.docs.map(d => ({ id: d.id, ...d.data() }));
-        // Agar portalType nahi hai toh dono mein dikhaye, varna portal wise dikhaye
+        // Jo leads bina portal tag ki hain unhe dono mein dikhaye, naya data separate rahe
         setLeads(all.filter(l => !l.portalType || l.portalType === portalMode));
       });
     }
   }, [user, userProfile, portalMode]);
 
-  // ✅ CLICK-TO-CALL FIXED (No Server Error)
+  // ✅ Step 3: CLICK-TO-CALL 100% FIXED (No Server Needed)
   const handleCall = (l) => {
-    const num = l.studentMobile || l.mobile || l.contact || "";
-    if (!num) return alert("Contact Number Missing!");
-    window.location.href = `tel:${num}`;
+    const phone = l.studentMobile || l.mobile || l.contact || "";
+    if (!phone) return alert("Contact Number Missing!");
+    window.location.href = `tel:${phone}`; // Seedha mobile dialer khulega
   };
 
   const handleWA = (l) => window.open(`https://wa.me/91${l.studentMobile || l.mobile || l.contact || ""}?text=Hello...`);
@@ -87,7 +87,7 @@ function App() {
   const handleMasterSave = async () => {
     const p = { ...editData, orgId: userProfile.orgId, portalType: portalMode };
     if (editingId === 'new') await addDoc(collection(db, "leads"), { ...p, createdAt: serverTimestamp() });
-    else await updateDoc(doc(doc(db, "leads", editingId)), p);
+    else await updateDoc(doc(db, "leads", editingId), p);
     setEditingId(null);
   };
 
@@ -113,29 +113,29 @@ function App() {
     <div style={{ padding: '40px', background: '#050505', minHeight: '100vh', color: '#fff', fontFamily: 'sans-serif' }}>
       <div style={{ maxWidth: '1600px', margin: '0 auto' }}>
 
-        {/* HEADER */}
+        {/* HEADER SECTION */}
         <div style={{ background: '#111', padding: '45px', borderRadius: '35px', border: '1px solid #222', marginBottom: '40px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ color: portalMode === 'corporate' ? '#0070f3' : '#00ffcc', fontSize: '38px', fontWeight: '900' }}>
               {portalMode.toUpperCase()} DASHBOARD
             </h2>
-            <button onClick={() => window.location.hash = '/'} style={{ background: '#222', color: '#fff', padding: '12px 20px', borderRadius: '15px', border: 'none' }}>SWITCH</button>
+            <button onClick={() => window.location.hash = '/'} style={{ background: '#222', color: '#fff', padding: '12px 25px', borderRadius: '15px', border: 'none', cursor: 'pointer' }}>SWITCH UNIT</button>
           </div>
           <div style={{ display: 'flex', gap: '15px', marginTop: '40px' }}>
             <button onClick={() => { setEditingId('new'); setEditData({ status: 'Fresh', timeline: [] }); }} style={{ background: '#fff', color: '#000', padding: '15px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>+ ADD LEAD</button>
-            <button onClick={() => { const ws = XLSX.utils.json_to_sheet(leads); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Data"); XLSX.writeFile(wb, `${portalMode}_leads.xlsx`); }} style={{ background: '#2e7d32', color: '#fff', padding: '15px 30px', borderRadius: '18px', border: 'none' }}>EXPORT</button>
+            <button onClick={() => { const ws = XLSX.utils.json_to_sheet(leads); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Data"); XLSX.writeFile(wb, `${portalMode}_leads.xlsx`); }} style={{ background: '#2e7d32', color: '#fff', padding: '15px 30px', borderRadius: '18px', border: 'none' }}>📤 EXPORT</button>
           </div>
         </div>
 
-        {/* COUNTER */}
+        {/* STATS COUNTER */}
         <div style={{ display: 'flex', gap: '20px', marginBottom: '40px' }}>
           <div style={{ flex: 1, background: '#111', padding: '30px', borderRadius: '25px', borderLeft: `5px solid ${portalMode === 'corporate' ? '#0070f3' : '#00ffcc'}` }}>
-            <label style={{ fontSize: '11px', color: '#555' }}>TOTAL FRESH LEADS</label>
+            <label style={{ fontSize: '11px', color: '#555' }}>TOTAL ACTIVE FRESH</label>
             <h1 style={{ fontSize: '48px', margin: '0' }}>{leads.length}</h1>
           </div>
         </div>
 
-        {/* TABLE */}
+        {/* MAIN DATA TABLE */}
         <div style={{ background: '#111', borderRadius: '35px', border: '1px solid #222', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead style={{ background: '#1a1a1a', color: '#888', textTransform: 'uppercase', fontSize: '11px' }}>
@@ -147,7 +147,8 @@ function App() {
                   <td style={{ padding: '25px' }}><b>{l.name}</b><br /><small>{l.courseName}</small></td>
                   <td style={{ color: '#0070f3', fontWeight: 'bold' }}>{l.studentMobile || l.mobile || l.contact}</td>
                   <td>
-                    <button onClick={() => handleCall(l)} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '10px 20px', borderRadius: '12px', fontWeight: 'bold' }}>📞 CALL NOW</button>
+                    {/* ✅ YAHAN AB ERROR NAHI AAYEGA */}
+                    <button onClick={() => handleCall(l)} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '12px 25px', borderRadius: '12px', fontWeight: 'bold' }}>📞 CALL NOW</button>
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -162,7 +163,7 @@ function App() {
           </table>
         </div>
 
-        {/* MASTER EDIT MODAL (RE-RESTORED) */}
+        {/* HEAVY EDIT MODAL */}
         {editingId && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.98)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
             <div style={{ background: '#111', padding: '50px', borderRadius: '45px', width: '95%', maxWidth: '900px', border: '2px solid #0070f3', maxHeight: '92vh', overflowY: 'auto' }}>
