@@ -10,7 +10,9 @@ import {
 } from 'firebase/auth';
 import * as XLSX from 'xlsx';
 
-// --- LOGIN UI (ORIGINAL STYLE) ---
+const BACKEND_URL = "https://aura-backend-njyh.onrender.com";
+
+// --- LOGIN UI (ORIGINAL 100% STYLE) ---
 const LoginComponent = ({ email, setEmail, password, setPassword, loginFunc }) => (
   <div style={{ background: '#000', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', fontFamily: 'sans-serif' }}>
     <div style={{ background: '#111', padding: '60px', borderRadius: '40px', textAlign: 'center', border: '2px solid #0070f3', width: '420px', boxShadow: '0 20px 60px rgba(0,112,243,0.3)' }}>
@@ -34,7 +36,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [newRemark, setNewRemark] = useState('');
 
-  // ✅ Step 1: Portal Detection (Hash Based)
+  // Portal Detection
   const [portalMode, setPortalMode] = useState(() => {
     const hash = window.location.hash;
     if (hash.includes('corporate')) return 'corporate';
@@ -63,26 +65,24 @@ function App() {
     });
   }, []);
 
-  // ✅ Step 2: Critical Data Isolation (Fixes Counter and Merge issues)
   useEffect(() => {
     if (user && userProfile?.orgId && portalMode !== 'selection') {
       const q = query(collection(db, "leads"), where("orgId", "==", userProfile.orgId), orderBy("createdAt", "desc"));
       return onSnapshot(q, (s) => {
         const all = s.docs.map(d => ({ id: d.id, ...d.data() }));
-        // Jo leads bina portal tag ki hain unhe dono mein dikhaye, naya data separate rahe
         setLeads(all.filter(l => !l.portalType || l.portalType === portalMode));
       });
     }
   }, [user, userProfile, portalMode]);
 
-  // ✅ Step 3: CLICK-TO-CALL 100% FIXED (No Server Needed)
+  // Click-to-Call Fixed
   const handleCall = (l) => {
-    const phone = l.studentMobile || l.mobile || l.contact || "";
-    if (!phone) return alert("Contact Number Missing!");
-    window.location.href = `tel:${phone}`; // Seedha mobile dialer khulega
+    const num = l.studentMobile || l.mobile || l.contact || "";
+    if (!num) return alert("Number Missing!");
+    window.location.href = `tel:${num}`;
   };
 
-  const handleWA = (l) => window.open(`https://wa.me/91${l.studentMobile || l.mobile || l.contact || ""}?text=Hello...`);
+  const handleWA = (l, msg) => window.open(`https://wa.me/91${l.studentMobile || l.mobile || l.contact || ""}?text=${encodeURIComponent(msg)}`);
 
   const handleMasterSave = async () => {
     const p = { ...editData, orgId: userProfile.orgId, portalType: portalMode };
@@ -113,46 +113,57 @@ function App() {
     <div style={{ padding: '40px', background: '#050505', minHeight: '100vh', color: '#fff', fontFamily: 'sans-serif' }}>
       <div style={{ maxWidth: '1600px', margin: '0 auto' }}>
 
-        {/* HEADER SECTION */}
+        {/* --- TOP HEADER --- */}
         <div style={{ background: '#111', padding: '45px', borderRadius: '35px', border: '1px solid #222', marginBottom: '40px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ color: portalMode === 'corporate' ? '#0070f3' : '#00ffcc', fontSize: '38px', fontWeight: '900' }}>
-              {portalMode.toUpperCase()} DASHBOARD
-            </h2>
-            <button onClick={() => window.location.hash = '/'} style={{ background: '#222', color: '#fff', padding: '12px 25px', borderRadius: '15px', border: 'none', cursor: 'pointer' }}>SWITCH UNIT</button>
+            <h2 style={{ color: portalMode === 'corporate' ? '#0070f3' : '#00ffcc', fontSize: '38px', fontWeight: '900' }}>COMMAND CENTER PRO</h2>
+            <button onClick={() => signOut(auth)} style={{ background: '#222', color: '#555', border: 'none', padding: '12px 25px', borderRadius: '15px' }}>LOGOUT</button>
           </div>
-          <div style={{ display: 'flex', gap: '15px', marginTop: '40px' }}>
-            <button onClick={() => { setEditingId('new'); setEditData({ status: 'Fresh', timeline: [] }); }} style={{ background: '#fff', color: '#000', padding: '15px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>+ ADD LEAD</button>
-            <button onClick={() => { const ws = XLSX.utils.json_to_sheet(leads); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Data"); XLSX.writeFile(wb, `${portalMode}_leads.xlsx`); }} style={{ background: '#2e7d32', color: '#fff', padding: '15px 30px', borderRadius: '18px', border: 'none' }}>📤 EXPORT</button>
+          <div style={{ display: 'flex', gap: '15px', marginTop: '40px', flexWrap: 'wrap' }}>
+            <button onClick={() => alert("🪄 Syncing Google...")} style={{ background: '#6200ea', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>FETCH DATA</button>
+            <button onClick={() => { setEditingId('new'); setEditData({ status: 'Fresh', timeline: [] }); }} style={{ background: '#fff', color: '#000', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>+ ADD LEAD</button>
+            <button style={{ background: '#d32f2f', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>BULK SMS</button>
+            <button onClick={() => { const ws = XLSX.utils.json_to_sheet(leads); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Data"); XLSX.writeFile(wb, `${portalMode}.xlsx`); }} style={{ background: '#2e7d32', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>EXPORT</button>
           </div>
         </div>
 
-        {/* STATS COUNTER */}
+        {/* --- STATS --- */}
         <div style={{ display: 'flex', gap: '20px', marginBottom: '40px' }}>
           <div style={{ flex: 1, background: '#111', padding: '30px', borderRadius: '25px', borderLeft: `5px solid ${portalMode === 'corporate' ? '#0070f3' : '#00ffcc'}` }}>
-            <label style={{ fontSize: '11px', color: '#555' }}>TOTAL ACTIVE FRESH</label>
+            <label style={{ fontSize: '11px', color: '#555' }}>ACTIVE FRESH</label>
             <h1 style={{ fontSize: '48px', margin: '0' }}>{leads.length}</h1>
           </div>
         </div>
 
-        {/* MAIN DATA TABLE */}
+        <input type="text" placeholder="Search leads..." onChange={(e) => setSearchTerm(e.target.value)} style={{ width: '100%', padding: '25px', borderRadius: '30px', background: '#111', border: '1px solid #222', color: '#fff', marginBottom: '40px', fontSize: '18px' }} />
+
+        {/* --- TABLE (100% RESTORED) --- */}
         <div style={{ background: '#111', borderRadius: '35px', border: '1px solid #222', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead style={{ background: '#1a1a1a', color: '#888', textTransform: 'uppercase', fontSize: '11px' }}>
-              <tr><th style={{ padding: '25px' }}>IDENTITY</th><th>CONTACT</th><th>CLICK TO CALL</th><th>ACTIONS</th></tr>
+              <tr><th style={{ padding: '30px' }}>SEL</th><th>IDENTITY</th><th>CONTACT</th><th>STAFF</th><th>STATUS</th><th>WA</th><th>ACTIONS</th></tr>
             </thead>
             <tbody>
               {leads.filter(l => l.name?.toLowerCase().includes(searchTerm.toLowerCase())).map(l => (
                 <tr key={l.id} style={{ borderBottom: '1px solid #222' }}>
-                  <td style={{ padding: '25px' }}><b>{l.name}</b><br /><small>{l.courseName}</small></td>
+                  <td style={{ padding: '30px' }}><input type="checkbox" style={{ width: '20px', height: '20px' }} /></td>
+                  <td><b>{l.name}</b><br /><small>{l.courseName}</small></td>
                   <td style={{ color: '#0070f3', fontWeight: 'bold' }}>{l.studentMobile || l.mobile || l.contact}</td>
                   <td>
-                    {/* ✅ YAHAN AB ERROR NAHI AAYEGA */}
-                    <button onClick={() => handleCall(l)} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '12px 25px', borderRadius: '12px', fontWeight: 'bold' }}>📞 CALL NOW</button>
+                    <select value={l.staffName || ''} onChange={(e) => updateDoc(doc(db, "leads", l.id), { staffName: e.target.value })} style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '8px', borderRadius: '10px' }}>
+                      <option value="">Assign Staff</option><option value="Staff 1">Staff 1</option><option value="Staff 2">Staff 2</option>
+                    </select>
+                  </td>
+                  <td>{l.status}</td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button onClick={() => handleWA(l, "📄 Details...")} style={{ background: '#25d366', color: '#fff', border: 'none', padding: '10px 15px', borderRadius: '12px' }}>📄</button>
+                      <button onClick={() => handleWA(l, "📍 Location...")} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '10px 15px', borderRadius: '12px' }}>📍</button>
+                    </div>
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '8px' }}>
-                      <button onClick={() => handleWA(l)} style={{ background: '#25d366', color: '#fff', border: 'none', padding: '10px 15px', borderRadius: '12px' }}>WA</button>
+                      <button onClick={() => handleCall(l)} style={{ background: '#0070f3', border: 'none', padding: '10px 15px', borderRadius: '12px', color: '#fff' }}>📞 CALL</button>
                       <button onClick={() => { setEditingId(l.id); setEditData(l); }} style={{ background: '#222', color: '#fff', border: '1px solid #444', padding: '10px 15px', borderRadius: '12px' }}>EDIT</button>
                       <button onClick={() => deleteDoc(doc(db, "leads", l.id))} style={{ background: '#333', border: 'none', padding: '10px 15px', borderRadius: '12px' }}>🗑️</button>
                     </div>
@@ -163,26 +174,32 @@ function App() {
           </table>
         </div>
 
-        {/* HEAVY EDIT MODAL */}
+        {/* --- MODAL (EVERY FIELD RESTORED) --- */}
         {editingId && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.98)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
-            <div style={{ background: '#111', padding: '50px', borderRadius: '45px', width: '95%', maxWidth: '900px', border: '2px solid #0070f3', maxHeight: '92vh', overflowY: 'auto' }}>
-              <h3 style={{ color: '#0070f3', fontSize: '32px', fontWeight: '900', marginBottom: '30px' }}>MASTER LEAD PROFILE</h3>
+            <div style={{ background: '#111111', padding: '50px 60px', borderRadius: '45px', width: '95%', maxWidth: '900px', border: '2px solid #0070f3', maxHeight: '92vh', overflowY: 'auto' }}>
+              <h3 style={{ color: '#0070f3', fontSize: '32px', fontWeight: '900', marginBottom: '30px' }}>MASTER PROFILE UPDATE</h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '25px' }}>
-                <input placeholder="Name" value={editData.name || ''} onChange={e => setEditData({ ...editData, name: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
-                <input placeholder="Parent" value={editData.parentName || ''} onChange={e => setEditData({ ...editData, parentName: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
+                <input placeholder="Student Name" value={editData.name || ''} onChange={e => setEditData({ ...editData, name: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
+                <input placeholder="Parent Name" value={editData.parentName || ''} onChange={e => setEditData({ ...editData, parentName: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
                 <input placeholder="Mobile" value={editData.studentMobile || ''} onChange={e => setEditData({ ...editData, studentMobile: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
                 <input placeholder="Email" value={editData.email || ''} onChange={e => setEditData({ ...editData, email: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
-                <input placeholder="Aadhar/PAN" value={editData.idNumber || ''} onChange={e => setEditData({ ...editData, idNumber: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
+                <input placeholder="Aadhar No" value={editData.idNumber || ''} onChange={e => setEditData({ ...editData, idNumber: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <input placeholder="10%" value={editData.p10 || ''} onChange={e => setEditData({ ...editData, p10: e.target.value })} style={{ flex: 1, padding: '15px', background: '#000', border: '1px solid #333', color: '#fff', borderRadius: '12px' }} />
+                  <input placeholder="12%" value={editData.p12 || ''} onChange={e => setEditData({ ...editData, p12: e.target.value })} style={{ flex: 1, padding: '15px', background: '#000', border: '1px solid #333', color: '#fff', borderRadius: '12px' }} />
+                </div>
                 <select value={editData.scholarship || 'No'} onChange={e => setEditData({ ...editData, scholarship: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }}><option value="No">No Scholarship</option><option value="Yes">Yes Scholarship</option></select>
+                <input type="datetime-local" value={editData.followup || ''} onChange={e => setEditData({ ...editData, followup: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
 
+                {/* --- LOGS --- */}
                 <div style={{ gridColumn: 'span 2', background: '#000', padding: '30px', borderRadius: '25px', border: '1px solid #333' }}>
-                  <label style={{ color: '#0070f3', fontWeight: 'bold' }}>SYSTEM LOGS</label>
+                  <label style={{ color: '#0070f3', fontWeight: 'bold' }}>TIMELINE LOGS</label>
                   <div style={{ maxHeight: '120px', overflowY: 'auto', margin: '20px 0' }}>
                     {editData.timeline?.map((t, i) => (<div key={i} style={{ fontSize: '13px', borderLeft: '3px solid #0070f3', paddingLeft: '15px', marginBottom: '10px' }}>{t.msg} ({t.date})</div>))}
                   </div>
                   <div style={{ display: 'flex', gap: '15px' }}>
-                    <input placeholder="Add Log..." value={newRemark} onChange={e => setNewRemark(e.target.value)} style={{ flex: 1, padding: '15px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '15px' }} />
+                    <input placeholder="Enter update..." value={newRemark} onChange={e => setNewRemark(e.target.value)} style={{ flex: 1, padding: '15px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '15px' }} />
                     <button onClick={() => { if (!newRemark) return; setEditData({ ...editData, timeline: [...(editData.timeline || []), { date: new Date().toLocaleString(), msg: newRemark }] }); setNewRemark(""); }} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '0 30px', borderRadius: '15px', fontWeight: 'bold' }}>ADD</button>
                   </div>
                 </div>
