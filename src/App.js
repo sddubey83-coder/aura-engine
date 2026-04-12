@@ -10,8 +10,10 @@ import {
 } from 'firebase/auth';
 import * as XLSX from 'xlsx';
 
+// ✅ BACKEND URL (Keep for syncing data)
 const BACKEND_URL = "https://aura-backend-njyh.onrender.com";
 
+// --- LOGIN UI (100% ORIGINAL STYLE) ---
 const LoginComponent = ({ email, setEmail, password, setPassword, loginFunc }) => (
   <div style={{ background: '#000', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', fontFamily: 'sans-serif' }}>
     <div style={{ background: '#111', padding: '60px', borderRadius: '40px', textAlign: 'center', border: '2px solid #0070f3', width: '420px', boxShadow: '0 20px 60px rgba(0,112,243,0.3)' }}>
@@ -35,7 +37,7 @@ function App() {
   const [password, setPassword] = useState('');
   const [newRemark, setNewRemark] = useState('');
 
-  // ✅ Step 1: Portal Selection based on URL Hash
+  // ✅ Step 1: Portal Mode based on URL Hash
   const [portalMode, setPortalMode] = useState(() => {
     const hash = window.location.hash;
     if (hash.includes('corporate')) return 'corporate';
@@ -64,13 +66,13 @@ function App() {
     });
   }, []);
 
-  // ✅ Step 2: Critical Data Isolation (Filters Leads by Portal)
+  // ✅ Step 2: DATA ISOLATION (Filters leads by active portal)
   useEffect(() => {
     if (user && userProfile?.orgId && portalMode !== 'selection') {
       const q = query(
         collection(db, "leads"),
         where("orgId", "==", userProfile.orgId),
-        where("portalType", "==", portalMode),
+        where("portalType", "==", portalMode), // This separates the data!
         orderBy("createdAt", "desc")
       );
       return onSnapshot(q, (s) => setLeads(s.docs.map(d => ({ id: d.id, ...d.data() }))));
@@ -78,7 +80,14 @@ function App() {
   }, [user, userProfile, portalMode]);
 
   const executeWA = (l) => window.open(`https://wa.me/91${l.studentMobile || l.mobile || l.contact || ""}?text=Hello...`);
-  const executeCall = (l) => window.open(`tel:${l.studentMobile || l.mobile || l.contact || ""}`);
+
+  // ✅ FIX: DIRECT DIAL (No more /make-call error)
+  const executeCall = (l) => {
+    const num = l.studentMobile || l.mobile || l.contact || "";
+    if (!num) return alert("Number missing!");
+    window.open(`tel:${num}`);
+  };
+
   const deleteLead = async (id) => { if (window.confirm("FATAL: Delete permanently?")) await deleteDoc(doc(db, "leads", id)); };
 
   const handleMasterSave = async () => {
@@ -124,7 +133,7 @@ function App() {
           </div>
         </div>
 
-        {/* COUNTER BOXES */}
+        {/* STATS */}
         <div style={{ display: 'flex', gap: '20px', marginBottom: '40px' }}>
           <div style={{ flex: 1, background: '#111', padding: '30px', borderRadius: '25px', borderLeft: `5px solid ${portalMode === 'corporate' ? '#0070f3' : '#00ffcc'}` }}>
             <label style={{ fontSize: '11px', color: '#555' }}>TOTAL {portalMode.toUpperCase()} LEADS</label>
@@ -134,7 +143,7 @@ function App() {
 
         <input type="text" placeholder="Search..." onChange={(e) => setSearchTerm(e.target.value)} style={{ width: '100%', padding: '25px', borderRadius: '30px', background: '#111', border: '1px solid #222', color: '#fff', marginBottom: '40px', fontSize: '18px' }} />
 
-        {/* TABLE */}
+        {/* TABLE (PIC 1 RESTORED) */}
         <div style={{ background: '#111', borderRadius: '35px', border: '1px solid #222', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead style={{ background: '#1a1a1a', color: '#888', textTransform: 'uppercase', fontSize: '11px' }}>
@@ -166,13 +175,13 @@ function App() {
           </table>
         </div>
 
-        {/* MASTER EDIT MODAL */}
+        {/* MODAL (PIC 2 RESTORED) */}
         {editingId && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.98)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
             <div style={{ background: '#111111', padding: '50px 60px', borderRadius: '45px', width: '95%', maxWidth: '900px', border: '2px solid #0070f3', maxHeight: '92vh', overflowY: 'auto' }}>
-              <h3 style={{ color: '#0070f3', fontSize: '32px', fontWeight: '900', marginBottom: '30px' }}>Master Lead Profile</h3>
+              <h3 style={{ color: '#0070f3', fontSize: '32px', fontWeight: '900', marginBottom: '30px' }}>MASTER LEAD PROFILE</h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '25px' }}>
-                <input placeholder="Name" value={editData.name || ''} onChange={e => setEditData({ ...editData, name: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
+                <input placeholder="Student Name" value={editData.name || ''} onChange={e => setEditData({ ...editData, name: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
                 <input placeholder="Parent Name" value={editData.parentName || ''} onChange={e => setEditData({ ...editData, parentName: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
                 <input placeholder="Mobile" value={editData.studentMobile || ''} onChange={e => setEditData({ ...editData, studentMobile: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
                 <input placeholder="Email" value={editData.email || ''} onChange={e => setEditData({ ...editData, email: e.target.value })} style={{ padding: '18px', borderRadius: '15px', background: '#000', border: '1px solid #333', color: '#fff' }} />
@@ -185,7 +194,7 @@ function App() {
                     {editData.timeline?.map((t, i) => (<div key={i} style={{ fontSize: '13px', borderLeft: '3px solid #0070f3', paddingLeft: '15px', marginBottom: '10px' }}>{t.msg} ({t.date})</div>))}
                   </div>
                   <div style={{ display: 'flex', gap: '15px' }}>
-                    <input placeholder="Add Update..." value={newRemark} onChange={e => setNewRemark(e.target.value)} style={{ flex: 1, padding: '15px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '15px' }} />
+                    <input placeholder="Latest update..." value={newRemark} onChange={e => setNewRemark(e.target.value)} style={{ flex: 1, padding: '15px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '15px' }} />
                     <button onClick={() => { if (!newRemark) return; setEditData({ ...editData, timeline: [...(editData.timeline || []), { date: new Date().toLocaleString(), msg: newRemark }] }); setNewRemark(""); }} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '0 30px', borderRadius: '15px', fontWeight: 'bold' }}>ADD</button>
                   </div>
                 </div>
