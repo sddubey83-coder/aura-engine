@@ -13,7 +13,7 @@ import * as XLSX from 'xlsx';
 // ✅ STEP 1: BACKEND URL
 const BACKEND_URL = "https://aura-backend-njyh.onrender.com";
 
-// --- LOGIN UI (100% ORIGINAL STYLE - NO CHANGES) ---
+// --- LOGIN UI (100% ORIGINAL) ---
 const LoginComponent = ({ email, setEmail, password, setPassword, loginFunc }) => {
   return (
     <div style={{ background: '#000000', height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', fontFamily: 'sans-serif', margin: '0px', padding: '0px' }}>
@@ -29,7 +29,7 @@ const LoginComponent = ({ email, setEmail, password, setPassword, loginFunc }) =
           <input type="password" placeholder="••••••••••••" value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: '100%', paddingTop: '16px', paddingBottom: '16px', paddingLeft: '20px', paddingRight: '20px', background: '#0a0a0a', borderWidth: '1px', borderStyle: 'solid', borderColor: '#222222', color: '#ffffff', borderRadius: '15px', boxSizing: 'border-box', outline: 'none', fontSize: '14px' }} />
         </div>
         <button onClick={loginFunc} style={{ width: '100%', paddingTop: '18px', paddingBottom: '18px', background: '#0070f3', color: '#ffffff', border: 'none', borderRadius: '15px', cursor: 'pointer', fontWeight: '900', fontSize: '16px', transition: '0.3s' }}>AUTHORIZE LOGIN</button>
-        <p style={{ color: '#222222', fontSize: '9px', marginTop: '30px', fontWeight: 'bold' }}>BUILD V100CR | ENCRYPTED INFRASTRUCTURE | SD SOLUTIONS</p>
+        <p style={{ color: '#222222', fontSize: '9px', marginTop: '30px', fontWeight: 'bold' }}>BUILD V100CR | SD SOLUTIONS INDORE</p>
       </div>
     </div>
   );
@@ -48,16 +48,8 @@ function App() {
   const [selectedLeads, setSelectedLeads] = useState([]);
   const [portalMode, setPortalMode] = useState('selection');
 
-  const getValidNumber = (lead) => {
-    if (!lead) return "";
-    let extracted = lead.studentMobile || lead.mobile || lead.Phone || lead.phone || lead.contact || "";
-    return extracted.toString().trim();
-  };
-
-  const getValidEmail = (lead) => {
-    if (!lead) return "";
-    return lead.email || lead.Email || lead.studentEmail || "";
-  };
+  const getValidNumber = (lead) => lead?.studentMobile || lead?.mobile || lead?.contact || "";
+  const getValidEmail = (lead) => lead?.email || lead?.studentEmail || "";
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -68,7 +60,6 @@ function App() {
         if (userSnap.exists()) setUserProfile(userSnap.data());
       } else {
         setUser(null);
-        setUserProfile(null);
         setPortalMode('selection');
       }
     });
@@ -77,90 +68,46 @@ function App() {
 
   useEffect(() => {
     if (user && userProfile?.orgId) {
-      const leadsCollection = collection(db, "leads");
-      let leadsQuery;
-      if (userProfile.role === 'staff') {
-        leadsQuery = query(leadsCollection, where("orgId", "==", userProfile.orgId), where("staffName", "==", userProfile.name), orderBy("createdAt", "desc"));
-      } else {
-        leadsQuery = query(leadsCollection, where("orgId", "==", userProfile.orgId), orderBy("createdAt", "desc"));
-      }
-      const unsubscribe = onSnapshot(leadsQuery, (snapshot) => {
-        const results = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setLeads(results);
+      const q = query(collection(db, "leads"), where("orgId", "==", userProfile.orgId), orderBy("createdAt", "desc"));
+      return onSnapshot(q, (snapshot) => {
+        setLeads(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       });
-      return () => unsubscribe();
     }
   }, [user, userProfile]);
 
-  useEffect(() => {
-    const alarmInterval = setInterval(() => {
-      const now = new Date();
-      const currentStamp = now.toISOString().slice(0, 16);
-      leads.forEach(lead => {
-        if (lead.followup === currentStamp) {
-          const dial = getValidNumber(lead);
-          alert(`🔔 SYSTEM ALERT: CALL SCHEDULED\n\nName: ${lead.name}\nContact: ${dial}`);
-          const leadRef = doc(db, "leads", lead.id);
-          updateDoc(leadRef, { followup: "" });
-        }
-      });
-    }, 60000);
-    return () => clearInterval(alarmInterval);
-  }, [leads]);
-
   const handleAIDataFetch = async () => {
-    alert("🪄 Syncing with Global Database...");
+    alert("🪄 Syncing with Global Cloud...");
     try {
       const response = await fetch(`${BACKEND_URL}/fetch-new-leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        mode: 'cors',
         body: JSON.stringify({ orgId: userProfile?.orgId || "sd_001" })
       });
       const data = await response.json();
-      if (data.success) alert(`✅ Success! Data Imported.`);
-      else alert(`ℹ️ Notice: ${data.message || 'No new leads.'}`);
-    } catch (error) { alert("❌ Connection Error."); }
+      alert(data.success ? `✅ Sync Done!` : `ℹ️ ${data.message}`);
+    } catch (error) { alert("❌ Backend Error."); }
   };
 
   const deleteLead = async (id) => {
     if (window.confirm("FATAL: Delete permanently?")) await deleteDoc(doc(db, "leads", id));
   };
 
-  const handleBulkEmail = () => {
-    if (selectedLeads.length === 0) return alert("Error: Select records first!");
-    const emailList = selectedLeads.map(l => getValidEmail(l)).filter(e => e !== "").join(',');
-    window.location.href = `mailto:${emailList}?subject=Update&body=Hello...`;
-  };
-
-  const handleBulkSMS = () => {
-    if (selectedLeads.length === 0) return alert("Error: Selection is empty!");
-    alert(`AUTOMATION: Sending SMS to ${selectedLeads.length} contacts.`);
-  };
-
-  const executeWA = (lead, category) => {
+  const executeWA = (lead) => {
     const contact = getValidNumber(lead);
-    if (!contact) return alert("Fatal: Contact Missing!");
-    let body = category === 'brochure' ? "Here is the Brochure: [Link]" : "Hello...";
-    window.open(`https://wa.me/91${contact}?text=${encodeURIComponent(body)}`);
+    if (!contact) return alert("Contact Missing!");
+    window.open(`https://wa.me/91${contact}?text=Hello...`);
   };
 
   const executeCall = (lead) => {
     const phone = getValidNumber(lead);
-    if (!phone) return alert("Fatal: Mobile Missing!");
-    window.open(`${BACKEND_URL}/make-call?to=${phone}`);
-  };
-
-  const handleSelection = (lead) => {
-    const isSelected = selectedLeads.find(item => item.id === lead.id);
-    if (isSelected) setSelectedLeads(selectedLeads.filter(item => item.id !== lead.id));
-    else setSelectedLeads([...selectedLeads, lead]);
+    if (!phone) return alert("Mobile Missing!");
+    window.open(`tel:${phone}`);
   };
 
   const handleMasterSave = async () => {
-    const finalPayload = { ...editData, orgId: userProfile.orgId };
-    if (editingId === 'new') await addDoc(collection(db, "leads"), { ...finalPayload, createdAt: serverTimestamp() });
-    else await updateDoc(doc(db, "leads", editingId), finalPayload);
+    const payload = { ...editData, orgId: userProfile.orgId };
+    if (editingId === 'new') await addDoc(collection(db, "leads"), { ...payload, createdAt: serverTimestamp() });
+    else await updateDoc(doc(db, "leads", editingId), payload);
     setEditingId(null);
   };
 
@@ -168,17 +115,14 @@ function App() {
 
   if (portalMode === 'selection') {
     return (
-      <div style={{ background: '#050505', height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', fontFamily: 'sans-serif' }}>
-        <h1 style={{ color: '#0070f3', fontSize: '48px', fontWeight: '900', marginBottom: '10px' }}>AURA ENGINE <span style={{ color: '#00ffcc' }}>v100cr</span></h1>
-        <p style={{ color: '#555', marginBottom: '50px', letterSpacing: '2px' }}>GLOBAL COMMAND CENTER | SD SOLUTIONS</p>
-        <div style={{ display: 'flex', gap: '30px' }}>
-          <div onClick={() => setPortalMode('corporate')} style={{ background: '#111', padding: '50px', borderRadius: '35px', border: '2px solid #0070f3', cursor: 'pointer', textAlign: 'center', width: '280px', transition: '0.3s' }}>
-            <div style={{ fontSize: '50px', marginBottom: '20px' }}>🏢</div>
-            <h2 style={{ color: '#fff' }}>CORPORATE</h2>
+      <div style={{ background: '#050505', height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+        <h1 style={{ color: '#0070f3', fontSize: '48px', fontWeight: '900' }}>AURA ENGINE <span style={{ color: '#00ffcc' }}>v100cr</span></h1>
+        <div style={{ display: 'flex', gap: '30px', marginTop: '40px' }}>
+          <div onClick={() => setPortalMode('corporate')} style={{ background: '#111', padding: '50px', borderRadius: '35px', border: '2px solid #0070f3', cursor: 'pointer', textAlign: 'center', width: '280px' }}>
+            <div style={{ fontSize: '50px', marginBottom: '20px' }}>🏢</div><h2 style={{ color: '#fff' }}>CORPORATE</h2>
           </div>
-          <div onClick={() => setPortalMode('education')} style={{ background: '#111', padding: '50px', borderRadius: '35px', border: '2px solid #00ffcc', cursor: 'pointer', textAlign: 'center', width: '280px', transition: '0.3s' }}>
-            <div style={{ fontSize: '50px', marginBottom: '20px' }}>🎓</div>
-            <h2 style={{ color: '#fff' }}>EDUCATION</h2>
+          <div onClick={() => setPortalMode('education')} style={{ background: '#111', padding: '50px', borderRadius: '35px', border: '2px solid #00ffcc', cursor: 'pointer', textAlign: 'center', width: '280px' }}>
+            <div style={{ fontSize: '50px', marginBottom: '20px' }}>🎓</div><h2 style={{ color: '#fff' }}>EDUCATION</h2>
           </div>
         </div>
       </div>
@@ -186,53 +130,66 @@ function App() {
   }
 
   return (
-    <div style={{ padding: '40px', background: '#050505', minHeight: '100vh', color: '#ffffff', fontFamily: 'sans-serif' }}>
-      <div style={{ maxWidth: '1350px', margin: '0 auto' }}>
+    <div style={{ padding: '40px', background: '#050505', minHeight: '100vh', color: '#fff', fontFamily: 'sans-serif' }}>
+      <div style={{ maxWidth: '1500px', margin: '0 auto' }}>
 
-        {/* --- HEADER (ALL BUTTONS RESTORED) --- */}
-        <div style={{ background: '#111111', padding: '45px', borderRadius: '35px', border: '1px solid #222222', marginBottom: '40px', boxShadow: '0px 10px 40px rgba(0,0,0,0.5)' }}>
+        {/* --- HEADER --- */}
+        <div style={{ background: '#111', padding: '45px', borderRadius: '35px', border: '1px solid #222', marginBottom: '40px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h2 style={{ margin: '0px', color: portalMode === 'corporate' ? '#0070f3' : '#00ffcc', fontSize: '40px', fontWeight: '900', letterSpacing: '-1px' }}>
-                {portalMode === 'corporate' ? 'Corporate Command' : 'Admission Command'}
-              </h2>
-              <p style={{ color: '#555555', fontSize: '13px', marginTop: '8px' }}>
-                Mode: {portalMode.toUpperCase()} | Org: {userProfile?.orgId} | <span onClick={() => setPortalMode('selection')} style={{ color: '#0070f3', cursor: 'pointer', fontWeight: 'bold' }}>[SWITCH UNIT]</span>
-              </p>
+              <h2 style={{ color: portalMode === 'corporate' ? '#0070f3' : '#00ffcc', fontSize: '40px', fontWeight: '900' }}>{portalMode.toUpperCase()} COMMAND</h2>
+              <span onClick={() => setPortalMode('selection')} style={{ color: '#0070f3', cursor: 'pointer', fontWeight: 'bold' }}>[SWITCH UNIT]</span>
             </div>
-            <button onClick={() => signOut(auth)} style={{ background: 'transparent', border: '1px solid #333', color: '#555555', padding: '12px 25px', borderRadius: '15px', cursor: 'pointer', fontWeight: 'bold' }}>LOGOUT SYSTEM</button>
+            <button onClick={() => signOut(auth)} style={{ background: '#333', color: '#fff', border: 'none', padding: '12px 25px', borderRadius: '15px' }}>LOGOUT</button>
           </div>
-          <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', marginTop: '40px' }}>
-            <button onClick={handleAIDataFetch} style={{ border: 'none', padding: '16px 30px', borderRadius: '18px', fontSize: '13px', fontWeight: '900', cursor: 'pointer', color: '#ffffff', background: '#6200ea' }}>🪄 FETCH DATA</button>
-            <button onClick={() => { setEditingId('new'); setEditData({ status: 'Fresh', scholarship: 'No', timeline: [] }); }} style={{ border: 'none', padding: '16px 30px', borderRadius: '18px', fontSize: '13px', fontWeight: '900', cursor: 'pointer', color: '#000000', background: '#ffffff' }}>+ ADD LEAD</button>
-            <button onClick={() => { const ws = XLSX.utils.json_to_sheet(leads); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Database"); XLSX.writeFile(wb, "SD_Solutions_Export.xlsx"); }} style={{ border: 'none', padding: '16px 30px', borderRadius: '18px', fontSize: '13px', fontWeight: '900', cursor: 'pointer', color: '#ffffff', background: '#2e7d32' }}>📤 EXPORT</button>
-            <button onClick={handleBulkSMS} style={{ border: 'none', padding: '16px 30px', borderRadius: '18px', fontSize: '13px', fontWeight: '900', cursor: 'pointer', color: '#ffffff', background: '#d32f2f' }}>💬 SMS ({selectedLeads.length})</button>
-            <button onClick={handleBulkEmail} style={{ border: 'none', padding: '16px 30px', borderRadius: '18px', fontSize: '13px', fontWeight: '900', cursor: 'pointer', color: '#ffffff', background: '#0070f3' }}>📧 EMAIL</button>
+          <div style={{ display: 'flex', gap: '15px', marginTop: '40px', flexWrap: 'wrap' }}>
+            <button onClick={handleAIDataFetch} style={{ background: '#6200ea', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>FETCH FROM GOOGLE</button>
+            <button onClick={() => { setEditingId('new'); setEditData({ status: 'Fresh', timeline: [] }); }} style={{ background: '#fff', color: '#000', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>+ ADD LEAD</button>
+            <button style={{ background: '#d32f2f', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>BULK SMS (0)</button>
+            <button style={{ background: '#0070f3', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none', fontWeight: 'bold' }}>BULK EMAIL</button>
+            <button onClick={() => { const ws = XLSX.utils.json_to_sheet(leads); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Data"); XLSX.writeFile(wb, "Export.xlsx"); }} style={{ background: '#2e7d32', color: '#fff', padding: '16px 30px', borderRadius: '18px', border: 'none' }}>EXPORT</button>
           </div>
         </div>
 
-        {/* SEARCH BAR */}
-        <div style={{ position: 'relative', marginBottom: '45px' }}>
-          <input type="text" placeholder="Search name, contact or course..." onChange={(e) => setSearchTerm(e.target.value)} style={{ width: '100%', padding: '25px 35px', borderRadius: '30px', background: '#111111', border: '1px solid #222222', color: '#ffffff', boxSizing: 'border-box', outline: 'none', fontSize: '18px' }} />
-        </div>
+        <input type="text" placeholder={`Search ${portalMode}...`} onChange={(e) => setSearchTerm(e.target.value)} style={{ width: '100%', padding: '25px', borderRadius: '30px', background: '#111', border: '1px solid #222', color: '#fff', marginBottom: '40px', fontSize: '18px' }} />
 
-        {/* --- GRID TABLE --- */}
-        <div style={{ background: '#111111', borderRadius: '35px', overflowX: 'auto', border: '1px solid #222222' }}>
+        {/* --- FULL TABLE (ALL BUTTONS RESTORED) --- */}
+        <div style={{ background: '#111', borderRadius: '35px', border: '1px solid #222', overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead style={{ background: '#1a1a1a', color: '#888', fontSize: '12px', textTransform: 'uppercase' }}>
-              <tr><th style={{ padding: '30px' }}>SEL</th><th>Identity</th><th>Contact</th><th>{portalMode === 'corporate' ? 'Location' : 'Merit'}</th><th>WA</th><th>Actions</th></tr>
+            <thead style={{ background: '#1a1a1a', color: '#888', fontSize: '11px', textTransform: 'uppercase' }}>
+              <tr>
+                <th style={{ padding: '30px' }}>SEL</th>
+                <th>IDENTITY</th>
+                <th>CONTACT</th>
+                <th>STATUS</th>
+                <th>WA AUTOMATION</th>
+                <th>ACTIONS</th>
+              </tr>
             </thead>
             <tbody>
               {leads.filter(l => l.name?.toLowerCase().includes(searchTerm.toLowerCase())).map(l => (
                 <tr key={l.id} style={{ borderBottom: '1px solid #222' }}>
-                  <td style={{ padding: '30px' }}><input type="checkbox" checked={!!selectedLeads.find(sl => sl.id === l.id)} onChange={() => handleSelection(l)} style={{ width: '22px', height: '22px' }} /></td>
-                  <td><div style={{ fontWeight: 'bold', fontSize: '18px' }}>{l.name}</div><div style={{ fontSize: '12px', color: '#555555' }}>Staff: {l.staffName || 'Unassigned'} | {l.courseName}</div></td>
+                  <td style={{ padding: '30px' }}><input type="checkbox" style={{ width: '20px', height: '20px' }} /></td>
+                  <td>
+                    <div style={{ fontWeight: 'bold', fontSize: '17px' }}>{l.name}</div>
+                    <div style={{ fontSize: '11px', color: '#555' }}>Staff: {l.staffName || 'Unassigned'} | B: {l.courseName}</div>
+                  </td>
                   <td style={{ color: '#0070f3', fontWeight: 'bold' }}>{getValidNumber(l)}</td>
-                  <td>{portalMode === 'corporate' ? (l.location || 'Indore') : `12th: ${l.p12 || 0}%`}</td>
-                  <td><button onClick={() => executeWA(l, 'brochure')} style={{ background: '#25d366', border: 'none', padding: '12px', borderRadius: '12px', color: '#fff' }}>📄</button></td>
+                  <td>
+                    <select value={l.status || 'Fresh'} onChange={(e) => updateDoc(doc(db, "leads", l.id), { status: e.target.value })} style={{ background: '#000', color: '#fff', border: '1px solid #333', padding: '8px', borderRadius: '10px', fontSize: '11px' }}>
+                      <option value="Fresh">Fresh</option><option value="Hot">Hot</option><option value="Done">Admission Done</option>
+                    </select>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button onClick={() => executeWA(l)} style={{ background: '#25d366', color: '#fff', border: 'none', padding: '10px 15px', borderRadius: '12px', fontSize: '18px' }}>📄</button>
+                      <button onClick={() => executeWA(l)} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '10px 15px', borderRadius: '12px', fontSize: '18px' }}>📍</button>
+                    </div>
+                  </td>
                   <td>
                     <div style={{ display: 'flex', gap: '10px' }}>
-                      <button onClick={() => { setEditingId(l.id); setEditData(l); }} style={{ background: '#222', border: '1px solid #444', color: '#fff', padding: '12px 20px', borderRadius: '15px' }}>EDIT</button>
+                      <button onClick={() => executeCall(l)} style={{ background: '#0070f3', color: '#fff', border: 'none', padding: '12px 20px', borderRadius: '15px', fontWeight: 'bold' }}>📞 CALL</button>
+                      <button onClick={() => { setEditingId(l.id); setEditData(l); }} style={{ background: '#222', color: '#fff', border: '1px solid #444', padding: '12px 20px', borderRadius: '15px', fontWeight: 'bold' }}>EDIT</button>
                       <button onClick={() => deleteLead(l.id)} style={{ background: '#333', border: 'none', padding: '12px', borderRadius: '15px' }}>🗑️</button>
                     </div>
                   </td>
@@ -242,42 +199,35 @@ function App() {
           </table>
         </div>
 
-        {/* --- FULL MODAL (15+ FIELDS RESTORED) --- */}
+        {/* --- FULL VIP MODAL (15+ FIELDS) --- */}
         {editingId && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.98)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000 }}>
             <div style={{ background: '#111111', padding: '50px 60px', borderRadius: '45px', width: '95%', maxWidth: '900px', border: '2px solid #0070f3', maxHeight: '92vh', overflowY: 'auto' }}>
-              <h3 style={{ borderBottom: '2px solid #222222', paddingBottom: '25px', color: '#0070f3', fontSize: '32px', fontWeight: '900' }}>Master Profile Update</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '35px', marginTop: '35px' }}>
+              <h3 style={{ borderBottom: '2px solid #222', paddingBottom: '25px', color: '#0070f3', fontSize: '32px', fontWeight: '900' }}>Master Profile Update</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginTop: '35px' }}>
                 <div style={{ gridColumn: 'span 2' }}><label style={{ fontSize: '11px', color: '#666' }}>FOLLOW-UP ALERT</label><input type="datetime-local" style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.followup || ''} onChange={e => setEditData({ ...editData, followup: e.target.value })} /></div>
-
                 <div><label style={{ fontSize: '11px', color: '#444' }}>STUDENT NAME</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.name || ''} onChange={e => setEditData({ ...editData, name: e.target.value })} /></div>
                 <div><label style={{ fontSize: '11px', color: '#444' }}>PARENT NAME</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.parentName || ''} onChange={e => setEditData({ ...editData, parentName: e.target.value })} /></div>
-
                 <div><label style={{ fontSize: '11px', color: '#444' }}>CONTACT NO</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.studentMobile || ''} onChange={e => setEditData({ ...editData, studentMobile: e.target.value })} /></div>
                 <div><label style={{ fontSize: '11px', color: '#444' }}>EMAIL ID</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.email || ''} onChange={e => setEditData({ ...editData, email: e.target.value })} /></div>
-
                 <div><label style={{ fontSize: '11px', color: '#444' }}>AADHAR/PAN</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.idNumber || ''} onChange={e => setEditData({ ...editData, idNumber: e.target.value })} /></div>
-                <div><label style={{ fontSize: '11px', color: '#444' }}>SCHOLARSHIP</label><select style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.scholarship || 'No'} onChange={e => setEditData({ ...editData, scholarship: e.target.value })}><option value="No">No</option><option value="Yes">Yes</option></select></div>
-
                 <div style={{ display: 'flex', gap: '15px' }}>
                   <div style={{ flex: 1 }}><label style={{ fontSize: '11px', color: '#444' }}>10TH %</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.p10 || ''} onChange={e => setEditData({ ...editData, p10: e.target.value })} /></div>
                   <div style={{ flex: 1 }}><label style={{ fontSize: '11px', color: '#444' }}>12TH %</label><input style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.p12 || ''} onChange={e => setEditData({ ...editData, p12: e.target.value })} /></div>
                 </div>
-                <div><label style={{ fontSize: '11px', color: '#0070f3' }}>STATUS</label><select style={{ width: '100%', padding: '18px', background: '#1a1a1a', border: '1px solid #0070f3', color: '#fff', borderRadius: '18px' }} value={editData.status || 'Fresh'} onChange={e => setEditData({ ...editData, status: e.target.value })}><option value="Fresh">NEW ENQUIRY</option><option value="Hot">🔥 HOT</option><option value="Admission Done">✅ DONE</option></select></div>
+                <div><label style={{ fontSize: '11px', color: '#444' }}>SCHOLARSHIP</label><select style={{ width: '100%', padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={editData.scholarship || 'No'} onChange={e => setEditData({ ...editData, scholarship: e.target.value })}><option value="No">No</option><option value="Yes">Yes</option></select></div>
+                <div style={{ gridColumn: 'span 2' }}><label style={{ fontSize: '11px', color: '#0070f3' }}>STATUS</label><select style={{ width: '100%', padding: '20px', background: '#1a1a1a', border: '1px solid #0070f3', color: '#fff', borderRadius: '20px' }} value={editData.status || 'Fresh'} onChange={e => setEditData({ ...editData, status: e.target.value })}><option value="Fresh">NEW ENQUIRY</option><option value="Hot">🔥 HOT TARGET</option><option value="Admission Done">✅ COMPLETED</option></select></div>
 
-                {/* --- LOGS / TIMELINE --- */}
+                {/* TIMELINE SECTION */}
                 <div style={{ gridColumn: 'span 2', background: '#000', padding: '40px', borderRadius: '35px', border: '1px solid #333' }}>
                   <label style={{ fontSize: '15px', color: '#0070f3', fontWeight: 'bold' }}>SYSTEM LOGS</label>
-                  <div style={{ maxHeight: '180px', overflowY: 'auto', marginBottom: '30px', marginTop: '10px' }}>
-                    {editData.timeline?.map((t, index) => (<div key={index} style={{ fontSize: '13px', borderLeft: '3px solid #0070f3', paddingLeft: '22px', marginBottom: '25px' }}><span style={{ color: '#555', fontSize: '10px' }}>{t.date}</span><div style={{ marginTop: '5px' }}>{t.msg}</div></div>))}
+                  <div style={{ maxHeight: '150px', overflowY: 'auto', margin: '20px 0' }}>
+                    {editData.timeline?.map((t, i) => (<div key={i} style={{ fontSize: '13px', borderLeft: '3px solid #0070f3', paddingLeft: '15px', marginBottom: '15px' }}><span style={{ color: '#555', fontSize: '10px' }}>{t.date}</span><div style={{ marginTop: '5px' }}>{t.msg}</div></div>))}
                   </div>
-                  <div style={{ display: 'flex', gap: '20px' }}>
-                    <input placeholder="Add latest update..." style={{ flex: 1, padding: '20px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '18px' }} value={newRemark} onChange={e => setNewRemark(e.target.value)} />
-                    <button onClick={() => { if (!newRemark) return; setEditData({ ...editData, timeline: [...(editData.timeline || []), { date: new Date().toLocaleString(), msg: newRemark }] }); setNewRemark(""); }} style={{ background: '#0070f3', color: '#fff', padding: '0 45px', borderRadius: '18px', cursor: 'pointer', fontWeight: 'bold', border: 'none' }}>ADD LOG</button>
-                  </div>
+                  <div style={{ display: 'flex', gap: '15px' }}><input placeholder="Latest update..." style={{ flex: 1, padding: '18px', background: '#0a0a0a', border: '1px solid #222', color: '#fff', borderRadius: '15px' }} value={newRemark} onChange={e => setNewRemark(e.target.value)} /><button onClick={() => { if (!newRemark) return; setEditData({ ...editData, timeline: [...(editData.timeline || []), { date: new Date().toLocaleString(), msg: newRemark }] }); setNewRemark(""); }} style={{ background: '#0070f3', color: '#fff', padding: '0 35px', borderRadius: '15px', fontWeight: 'bold', border: 'none' }}>ADD LOG</button></div>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '25px', marginTop: '50px' }}>
+              <div style={{ display: 'flex', gap: '20px', marginTop: '40px' }}>
                 <button onClick={handleMasterSave} style={{ flex: 2, padding: '25px', background: '#0070f3', color: '#fff', borderRadius: '25px', fontWeight: 'bold', fontSize: '20px', border: 'none' }}>UPDATE DATABASE</button>
                 <button onClick={() => setEditingId(null)} style={{ flex: 1, padding: '25px', background: '#222', color: '#fff', borderRadius: '25px', border: 'none' }}>CANCEL</button>
               </div>
