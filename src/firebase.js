@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 
+// 🚨 Ye aapke screenshot se liya gaya asli config hai
 const firebaseConfig = {
     apiKey: "AIzaSyAyYMGTngeJUrSKW9CbdkNoJo21sx2zGuA",
     authDomain: "auracrm-1986.firebaseapp.com",
@@ -14,4 +15,3 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
-export default app;
